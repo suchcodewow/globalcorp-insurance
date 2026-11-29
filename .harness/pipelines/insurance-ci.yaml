@@ -35,6 +35,8 @@ pipeline:
             key: pip-{{ checksum "requirements.txt" }}
             paths:
               - /harness/.cache/pip
+              - /harness/.cache/uv
+              - /harness/.cache/uv-python
           platform:
             os: Linux
             arch: Amd64
@@ -66,9 +68,23 @@ pipeline:
                   name: PostgreSQL Integration Tests
                   identifier: integration_tests
                   spec:
-                    shell: Sh
+                    shell: Bash
+                    # Runs on the build VM (no image) so Testcontainers can use its Docker daemon. The VM's
+                    # default Python is older than 3.13, so use a preinstalled 3.13 or fetch one with uv.
+                    # (A venv is fine here: this step isn't Test Intelligence.)
                     command: |
-                      python3 -m venv .venv-it && .venv-it/bin/pip install -q -r requirements.txt -e ".[dev]"
+                      PY=""
+                      for c in python3.13 /opt/hostedtoolcache/Python/3.13*/x64/bin/python3; do
+                        if command -v "$c" >/dev/null 2>&1; then PY="$(command -v "$c")"; break; fi
+                      done
+                      if [ -z "$PY" ]; then
+                        curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/harness/.cache/uv sh
+                        export UV_PYTHON_INSTALL_DIR=/harness/.cache/uv-python
+                        /harness/.cache/uv/uv python install 3.13
+                        PY="$(/harness/.cache/uv/uv python find 3.13)"
+                      fi
+                      "$PY" --version
+                      "$PY" -m venv .venv-it && .venv-it/bin/pip install -q -r requirements.txt -e ".[dev]"
                       .venv-it/bin/pytest tests/integration --junitxml=results/integration.xml
                     reports:
                       type: JUnit
