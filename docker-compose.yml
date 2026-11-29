@@ -1,0 +1,41 @@
+# Local stack: PostgreSQL 17, the Liquibase changelog (the same tool Harness Database DevOps runs),
+# and the Insurance API in db mode.
+#   docker compose up --build        -> http://localhost:8082/api/v1/users/jdoe/policies
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: insurance
+      POSTGRES_USER: insurance
+      POSTGRES_PASSWORD: insurance-local
+    command: ["postgres", "-c", "shared_buffers=64MB"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "insurance", "-d", "insurance"]
+      interval: 3s
+      retries: 30
+    ports: ["15432:5432"]   # 15432 avoids clashing with a local PostgreSQL
+
+  liquibase:
+    image: liquibase/liquibase:4.33   # PostgreSQL driver is bundled
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - ./db/changelog:/liquibase/changelog:ro
+    command:
+      - --changelog-file=changelog/changelog.yaml
+      - --url=jdbc:postgresql://postgres:5432/insurance
+      - --username=insurance
+      - --password=insurance-local
+      - update
+
+  insurance:
+    build: .
+    depends_on:
+      liquibase: { condition: service_completed_successfully }
+    environment:
+      STORAGE_MODE: db
+      PGHOST: postgres
+      PGDATABASE: insurance
+      PGUSER: insurance
+      PGPASSWORD: insurance-local
+    ports: ["8082:8080"]

@@ -1,0 +1,88 @@
+# Harness CI pipeline for globalcorp-insurance (stored in Git as a "remote" pipeline).
+#
+# Before importing, replace the REPLACE_ME values. See docs/harness.md.
+#
+# Test Intelligence runs tests/unit only. pytest is pinned to 9.0.2, the newest version TI
+# supports. The PostgreSQL integration tests need Docker and run in their own step.
+pipeline:
+  name: globalcorp-insurance-ci
+  identifier: globalcorp_insurance_ci
+  orgIdentifier: REPLACE_ME_ORG
+  projectIdentifier: REPLACE_ME_PROJECT
+  tags:
+    app: globalcorp
+    component: insurance
+  properties:
+    ci:
+      codebase:
+        connectorRef: REPLACE_ME_GIT_CONNECTOR
+        repoName: globalcorp-insurance
+        build: <+input>
+  stages:
+    - stage:
+        name: Build and Test
+        identifier: build_and_test
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: true
+            paths:
+              - /root/.cache/pip
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: Run
+                  name: Install
+                  identifier: install
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: python:3.13-slim
+                    shell: Sh
+                    # The venv lives in the workspace, so the following steps can use it.
+                    command: |
+                      python -m venv .venv
+                      .venv/bin/pip install -q -r requirements.txt -e ".[dev]"
+              - step:
+                  type: Test
+                  name: Intelligent Tests
+                  identifier: test
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: python:3.13-slim
+                    shell: Sh
+                    command: . .venv/bin/activate && pytest tests/unit --junitxml=results/unit.xml
+                    intelligenceMode: true
+                    reports:
+                      - "results/*.xml"
+              - step:
+                  type: Run
+                  name: PostgreSQL Integration Tests
+                  identifier: integration_tests
+                  spec:
+                    shell: Sh
+                    command: |
+                      python3 -m venv .venv-it && .venv-it/bin/pip install -q -r requirements.txt -e ".[dev]"
+                      .venv-it/bin/pytest tests/integration --junitxml=results/integration.xml
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - "results/integration.xml"
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Build and Push Image
+                  identifier: build_push
+                  spec:
+                    connectorRef: REPLACE_ME_REGISTRY_CONNECTOR
+                    repo: ghcr.io/suchcodewow/globalcorp-insurance
+                    tags:
+                      - <+pipeline.sequenceId>
+                      - <+codebase.shortCommitSha>
+                    caching: true

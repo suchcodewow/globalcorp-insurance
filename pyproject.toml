@@ -1,0 +1,35 @@
+[project]
+name = "globalcorp-insurance"
+version = "0.1.0"
+description = "Globalcorp Insurance API: policies and claims"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.162.7",
+    "uvicorn==0.54.0",
+    "pydantic==2.14.3",
+    "psycopg[binary]==3.3.7",
+    "psycopg-pool==3.3.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    # Harness Test Intelligence supports pytest 8.0 through 9.0.2. Don't bump past 9.0.2.
+    "pytest==9.0.2",
+    "httpx==0.28.1",
+    "testcontainers[postgres]==4.15.0",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+pythonpath = ["src", "."]
+# Starlette suggests httpx2 for its TestClient; httpx 0.28 is still fully supported.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+markers = ["integration: needs Docker (PostgreSQL via Testcontainers)"]
+addopts = "-ra --strict-markers"

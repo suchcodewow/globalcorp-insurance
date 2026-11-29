@@ -1,0 +1,43 @@
+# Globalcorp Insurance API. Works with plain `helm install` and as a Harness CD Helm service.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/suchcodewow/globalcorp-insurance
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Small enough to share one namespace with the rest of Globalcorp.
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 192Mi
+
+service:
+  type: ClusterIP
+  port: 8080    # the UI calls http://globalcorp-insurance:8080
+
+# memory: generated data kept in-process (no database needed)
+# db:     PostgreSQL. Schema comes from db/changelog via Harness Database DevOps (Liquibase).
+storage:
+  mode: memory
+  postgres:
+    host: globalcorp-postgres
+    port: 5432
+    database: insurance
+    user: insurance
+    # Secret holding the password, e.g.:
+    #   kubectl create secret generic globalcorp-insurance-db --from-literal=password=...
+    passwordSecret:
+      name: globalcorp-insurance-db
+      key: password
+
+extraEnv: []
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
