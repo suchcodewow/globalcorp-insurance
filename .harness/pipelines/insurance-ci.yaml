@@ -24,12 +24,17 @@ pipeline:
         name: Build and Test
         identifier: build_and_test
         type: CI
+        variables:
+          - name: PIP_CACHE_DIR
+            type: String
+            value: /harness/.cache/pip
         spec:
           cloneCodebase: true
           caching:
             enabled: true
+            key: pip-{{ checksum "requirements.txt" }}
             paths:
-              - /root/.cache/pip
+              - /harness/.cache/pip
           platform:
             os: Linux
             arch: Amd64
@@ -76,7 +81,7 @@ pipeline:
                   identifier: build_push
                   spec:
                     registryRef: globalcorp-images
-                    repo: pkg.harness.io/8mh-fiihquaplub6k0cd-w/globalcorp-images/globalcorp-insurance
+                    repo: globalcorp-insurance   # registryRef adds pkg.harness.io/<account>/globalcorp-images/
                     tags:
                       - <+pipeline.sequenceId>
                       - <+codebase.shortCommitSha>
