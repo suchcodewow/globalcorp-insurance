@@ -73,6 +73,7 @@ pipeline:
                     # default Python is older than 3.13, so use a preinstalled 3.13 or fetch one with uv.
                     # (A venv is fine here: this step isn't Test Intelligence.)
                     command: |
+                      mkdir -p /harness/.cache/uv /harness/.cache/uv-python   # cached paths must exist even when unused
                       PY=""
                       for c in python3.13 /opt/hostedtoolcache/Python/3.13*/x64/bin/python3; do
                         if command -v "$c" >/dev/null 2>&1; then PY="$(command -v "$c")"; break; fi
