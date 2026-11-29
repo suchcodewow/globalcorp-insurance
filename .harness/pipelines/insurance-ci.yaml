@@ -3,7 +3,7 @@
 # Before importing, replace the REPLACE_ME values. See docs/harness.md.
 #
 # Test Intelligence runs tests/unit only. pytest is pinned to 9.0.2, the newest version TI
-# supports. The PostgreSQL integration tests need Docker and run in their own step.
+# supports, and TI does not support venvs, so the Test step installs into its own container. The PostgreSQL integration tests need Docker and run in their own step.
 pipeline:
   name: globalcorp-insurance-ci
   identifier: globalcorp_insurance_ci
@@ -38,18 +38,6 @@ pipeline:
           execution:
             steps:
               - step:
-                  type: Run
-                  name: Install
-                  identifier: install
-                  spec:
-                    connectorRef: account.harnessImage
-                    image: python:3.13-slim
-                    shell: Sh
-                    # The venv lives in the workspace, so the following steps can use it.
-                    command: |
-                      python -m venv .venv
-                      .venv/bin/pip install -q -r requirements.txt -e ".[dev]"
-              - step:
                   type: Test
                   name: Intelligent Tests
                   identifier: test
@@ -57,7 +45,10 @@ pipeline:
                     connectorRef: account.harnessImage
                     image: python:3.13-slim
                     shell: Sh
-                    command: . .venv/bin/activate && pytest tests/unit --junitxml=results/unit.xml
+                    # TI doesn't support venvs, so install straight into this step's container.
+                    command: |
+                      pip install -q -r requirements.txt -e ".[dev]"
+                      pytest tests/unit --junitxml=results/unit.xml
                     intelligenceMode: true
                     reports:
                       - "results/*.xml"

@@ -7,7 +7,7 @@ The `globalcorp-heritage` UI calls it when `INSURANCE_MODE=http`.
 - **Storage:** in-memory (default) or **PostgreSQL 17**, chosen with `STORAGE_MODE`
 - **Schema:** a Liquibase changelog in [`db/changelog`](db/changelog), applied by Harness Database DevOps
 - **Tests:** pytest **9.0.2**, the newest version Harness Test Intelligence supports (don't bump it).
-  Unit tests for TI, plus PostgreSQL integration tests (Testcontainers)
+  Unit tests for TI (which doesn't support venvs in CI), plus PostgreSQL integration tests (Testcontainers)
 - **Image:** `python:3.13-slim`, non-root UID 10001, runs with a read-only root filesystem; uses ~45 MiB at runtime
 
 ## Quick start

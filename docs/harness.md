@@ -22,8 +22,8 @@ Notes:
   `test_settings`).
 - **pytest is pinned to 9.0.2**, the newest version TI supports. Keep it there until Harness
   raises the limit.
-- The Install step creates `.venv` in the workspace, and the Test step activates it. Steps share
-  the workspace, not installed packages.
+- **TI does not support Python virtual environments.** The Test step installs dependencies straight
+  into its own `python:3.13-slim` container, then runs pytest. Don't "optimize" it into a venv.
 - JUnit XML lands in `results/`.
 - The integration-test step needs a Docker daemon (Harness Cloud Linux VMs provide one). On a
   Kubernetes build farm, either add a Docker-in-Docker background step or drop that step.
