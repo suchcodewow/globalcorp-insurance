@@ -3,12 +3,12 @@
 Insurance service for the Globalcorp demo estate: policies and claims.
 The `globalcorp-heritage` UI calls it when `INSURANCE_MODE=http`.
 
-- **Stack:** Python 3.13, FastAPI, psycopg 3 with a connection pool
-- **Storage:** in-memory (default) or **PostgreSQL 17**, chosen with `STORAGE_MODE`
-- **Schema:** a Liquibase changelog in [`db/changelog`](db/changelog), applied by Harness Database DevOps
-- **Tests:** pytest **9.0.2**, the newest version Harness Test Intelligence supports (don't bump it).
+- Stack: Python 3.13, FastAPI, psycopg 3 with a connection pool
+- Storage: in-memory (default) or PostgreSQL 17, chosen with `STORAGE_MODE`
+- Schema: a Liquibase changelog in [`db/changelog`](db/changelog), applied by Harness Database DevOps
+- Tests: pytest 9.0.2, the newest version Harness Test Intelligence supports (don't bump it).
   Unit tests for TI (which doesn't support venvs in CI), plus PostgreSQL integration tests (Testcontainers)
-- **Image:** `python:3.13-slim`, non-root UID 10001, runs with a read-only root filesystem; uses ~45 MiB at runtime
+- Image: `python:3.13-slim`, non-root UID 10001, runs with a read-only root filesystem; uses ~45 MiB at runtime
 
 ## Quick start
 
@@ -40,7 +40,7 @@ username, so a user always starts with the same data. Historic claims always mat
 policy type and never target life policies.
 
 Invalid claim input (missing description, a non-numeric or non-positive amount, an unknown or
-lapsed policy) returns **200** with `success: false` and a friendly message, as the contract requires.
+lapsed policy) returns 200 with `success: false` and a friendly message, as the contract requires.
 
 ## Configuration
 
@@ -53,7 +53,7 @@ lapsed policy) returns **200** with `success: false` and a friendly message, as 
 | `PGPASSWORD` | | Use a Kubernetes secret (see `chart/insurance/values.yaml`) |
 
 In `db` mode the service starts even if PostgreSQL is down. `/health/ready` returns 503 until
-the database is reachable **and** the changelog is applied, and goes back to 503 if the schema
+the database is reachable and the changelog is applied, and goes back to 503 if the schema
 is rolled back. The service never creates or alters tables itself.
 
 ## Schema changes
