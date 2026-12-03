@@ -1,0 +1,144 @@
+pipeline:
+  id: globalcorp_insurance
+  name: globalcorp-insurance
+  description: Build, test and deploy Globalcorp Insurance into <project>-insurance on the shared cluster.
+  tags:
+    app: globalcorp
+    component: insurance
+  inputs:
+    branch:
+      type: string
+      default: main
+      description: Branch to build and deploy.
+    chart_version:
+      type: string
+      default: 1.0.<+pipeline.sequenceId>
+      description: Chart version to deploy. The default is the chart this run builds.
+  clone:
+    repo: globalcorp-insurance
+    ref:
+      type: branch
+      name: ${{inputs.branch}}
+  stages:
+    # Test Intelligence runs pytest (pinned to 9.0.2, the TI maximum) straight in the step's container,
+    # since TI doesn't support venvs. PostgreSQL tests (tests/integration) use Testcontainers on the build
+    # VM; the VM's Python is older than 3.13, so the step uses a preinstalled 3.13 or fetches one with uv.
+    - id: build
+      name: Build
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      env:
+        PIP_CACHE_DIR: /harness/.cache/pip
+      cache:
+        enabled: true
+        key: pip-{{ checksum "requirements.txt" }}
+        paths:
+          - /harness/.cache/pip
+          - /harness/.cache/uv
+          - /harness/.cache/uv-python
+      steps:
+        - id: test
+          name: Intelligent Tests
+          run-test:
+            container:
+              connector: org.dockerhub
+              image: python:3.13-slim
+            shell: sh
+            script: |
+              pip install -q -r requirements.txt -e ".[dev]"
+              pytest tests/unit --junitxml=results/unit.xml
+            report:
+              type: junit
+              paths:
+                - "results/*.xml"
+        - id: integration_tests
+          name: PostgreSQL Integration Tests
+          run:
+            shell: bash
+            script: |
+              mkdir -p /harness/.cache/uv /harness/.cache/uv-python   # cached paths must exist even when unused
+              PY=""
+              for c in python3.13 /opt/hostedtoolcache/Python/3.13*/x64/bin/python3; do
+                if command -v "$c" >/dev/null 2>&1; then PY="$(command -v "$c")"; break; fi
+              done
+              if [ -z "$PY" ]; then
+                curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/harness/.cache/uv sh
+                export UV_PYTHON_INSTALL_DIR=/harness/.cache/uv-python
+                /harness/.cache/uv/uv python install 3.13
+                PY="$(/harness/.cache/uv/uv python find 3.13)"
+              fi
+              "$PY" --version
+              "$PY" -m venv .venv-it && .venv-it/bin/pip install -q -r requirements.txt -e ".[dev]"
+              .venv-it/bin/pytest tests/integration --junitxml=results/integration.xml
+            report:
+              type: junit
+              paths:
+                - "results/integration.xml"
+        - id: image
+          name: Build and Push Image
+          template:
+            uses: buildAndPushToHAR
+            with:
+              registry: <+project.identifier.toLowerCase().replace("_", "-")>-globalcorp
+              package_name: globalcorp-insurance
+              tags:
+                - <+pipeline.sequenceId>
+                - latest
+              caching: true
+        - id: chart
+          name: Package and Push Chart
+          run:
+            container:
+              connector: org.dockerhub
+              image: alpine/k8s:1.31.4
+            shell: sh
+            env:
+              HAR_USER: <+runtime.har.username>
+              HAR_TOKEN: <+runtime.har.token>
+              REGISTRY: pkg.harness.io/<+account.identifier.toLowerCase()>
+              SLUG: <+project.identifier.toLowerCase().replace("_", "-")>
+              TAG: <+pipeline.sequenceId>
+              VERSION: ${{inputs.chart_version}}
+            # The chart is packaged with this run's image baked in, so the Deploy stage needs only the chart version.
+            script: |
+              set -e
+              IMAGE="$REGISTRY/$SLUG-globalcorp/globalcorp-insurance:$TAG"
+              yq -i ".image.ref = \"$IMAGE\" | .image.tag = \"$TAG\"" chart/insurance/values.yaml
+              helm package chart/insurance --version "$VERSION" --app-version "$TAG"
+              echo "$HAR_TOKEN" | helm registry login pkg.harness.io -u "$HAR_USER" --password-stdin
+              helm push "globalcorp-insurance-$VERSION.tgz" "oci://$REGISTRY/$SLUG-globalcorp-charts"
+              echo "Pushed globalcorp-insurance $VERSION with $IMAGE"
+
+    - id: deploy
+      name: Deploy
+      clone:
+        enabled: false
+      runtime:
+        kubernetes:
+          connector: org.globalcorp_cluster
+          namespace: <+variable.org.deploy_runner_namespace>
+      service:
+        items:
+          - id: org.insurance
+      environment:
+        items:
+          - id: org.dev
+            deploy-to: globalcorp_cluster
+      steps:
+        - id: rollingDeploy
+          name: Rolling Deploy
+          template:
+            uses: k8sRollingDeployStep
+          timeout: 10m
+      rollback:
+        - id: rollingRollback
+          name: Rolling Rollback
+          template:
+            uses: k8sRollingRollbackStep
+          timeout: 10m
+      on-failure:
+        - action: stage-rollback
+          errors:
+            - all
