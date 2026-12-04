@@ -9,8 +9,8 @@ or it can be imported or mirrored into Harness Code.
 
 | Stage | Runs on | What it does |
 |---|---|---|
-| Build | Harness Cloud | Test Intelligence (pytest unit tests) and PostgreSQL integration tests (Testcontainers); builds and pushes the image to registry `<project>-globalcorp`; packages `chart/insurance` with that image written into `values.yaml` (`image.ref`) and pushes it to `<project>-globalcorp-charts` as version `1.0.<run number>` |
-| Deploy | a pod in the delegate's namespace | Rolling deploy of the org service `insurance` to environment `Dev`, infrastructure `Globalcorp cluster`, namespace `<project>-insurance`. Rolls back on failure |
+| Build | Harness Cloud | Secret scan (Gitleaks) and code scan (Semgrep); Test Intelligence (pytest unit tests) and PostgreSQL integration tests (Testcontainers); builds and pushes the image to registry `<project>-globalcorp`; scans it (Trivy, criticals with a fix fail the build); adds SLSA provenance, a keyless Cosign signature and an attested SBOM; packages `chart/insurance` with that image written into `values.yaml` (`image.ref`) and pushes it to `<project>-globalcorp-charts` as version `1.0.<run number>` |
+| Deploy | a pod in the delegate's namespace | Verifies the image signature and waits for a manual approval, then a rolling deploy of the org service `insurance` to environment `Dev`, infrastructure `Globalcorp cluster`, namespace `<project>-insurance`, and a smoke test from inside the cluster. Rolls back on failure |
 
 `<project>` is the project identifier in lower case with `_` turned into `-`, so the attendee project
 `jauntybadger` builds into `jauntybadger-globalcorp` and deploys into `jauntybadger-insurance`. The pipeline

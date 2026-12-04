@@ -13,7 +13,7 @@ from psycopg_pool import ConnectionPool
 
 # Testcontainers mounts the Docker socket into its cleanup container. With Colima or Docker
 # Desktop, DOCKER_HOST points at a host-side path the VM can't mount; the in-VM path is the
-# standard one (and is also correct on plain Linux CI).
+# standard one (and is also correct on a plain Linux build machine).
 os.environ.setdefault("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
 
 try:  # testcontainers >= 4.15 moved community modules
